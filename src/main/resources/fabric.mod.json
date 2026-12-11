@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "stash",
+  "version": "${version}",
+  "name": "Stash",
+  "description": "Singleplayer-only /stash chest: left-click copies items out, shift-click takes them out normally.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "main": [ "com.example.stash.StashMod" ] },
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
