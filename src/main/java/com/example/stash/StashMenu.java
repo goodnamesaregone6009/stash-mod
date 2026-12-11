@@ -1,23 +1,27 @@
 package com.example.stash;
 
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * A chest menu where picking up from a stash slot copies the item instead of
- * removing it. Shift-click out (QUICK_MOVE) behaves normally and removes it.
- */
+/** A normal chest menu. When it closes, everything inside is moved into the stash. */
 public class StashMenu extends ChestMenu {
-    private final int stashSlots;
+    private final Container depositContainer;
+    private final MinecraftServer server;
 
-    public StashMenu(int containerId, Inventory playerInventory, Container container, int rows) {
+    public StashMenu(int containerId, Inventory playerInventory, Container container,
+                     int rows, MinecraftServer server) {
         super(menuTypeFor(rows), containerId, playerInventory, container, rows);
-        this.stashSlots = rows * 9;
+        this.depositContainer = container;
+        this.server = server;
     }
 
     private static MenuType<ChestMenu> menuTypeFor(int rows) {
@@ -32,23 +36,23 @@ public class StashMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ContainerInput input, Player player) {
-        boolean inStash = slotId >= 0 && slotId < stashSlots;
+    public void removed(Player player) {
+        super.removed(player); // returns anything on your cursor to you first
 
-        if (inStash && input == ContainerInput.PICKUP && getCarried().isEmpty()) {
-            ItemStack inSlot = this.slots.get(slotId).getItem();
-            if (!inSlot.isEmpty()) {
-                // Left click: copy the whole stack. Right click: copy a single item.
-                ItemStack copy = inSlot.copy();
-                if (button == 1) {
-                    copy.setCount(1);
+        if (player instanceof ServerPlayer serverPlayer) {
+            int total = 0;
+            for (int i = 0; i < depositContainer.getContainerSize(); i++) {
+                ItemStack stack = depositContainer.getItem(i);
+                if (!stack.isEmpty()) {
+                    total += stack.getCount();
+                    StashStorage.deposit(server, serverPlayer.getUUID(), stack.copy());
+                    depositContainer.setItem(i, ItemStack.EMPTY);
                 }
-                setCarried(copy);
-                return; // original stays in the stash
+            }
+            if (total > 0) {
+                serverPlayer.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0f, 1.0f);
+                serverPlayer.sendSystemMessage(Component.literal("Deposited " + total + " items into your stash."));
             }
         }
-
-        // Everything else (shift-click, placing items in, inventory slots, etc.) is vanilla.
-        super.clicked(slotId, button, input, player);
     }
 }
