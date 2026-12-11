@@ -4,7 +4,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
@@ -32,10 +32,10 @@ public class StashMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+    public void clicked(int slotId, int button, ContainerInput input, Player player) {
         boolean inStash = slotId >= 0 && slotId < stashSlots;
 
-        if (inStash && clickType == ClickType.PICKUP && getCarried().isEmpty()) {
+        if (inStash && input == ContainerInput.PICKUP && getCarried().isEmpty()) {
             ItemStack inSlot = this.slots.get(slotId).getItem();
             if (!inSlot.isEmpty()) {
                 // Left click: copy the whole stack. Right click: copy a single item.
@@ -49,6 +49,6 @@ public class StashMenu extends ChestMenu {
         }
 
         // Everything else (shift-click, placing items in, inventory slots, etc.) is vanilla.
-        super.clicked(slotId, button, clickType, player);
+        super.clicked(slotId, button, input, player);
     }
 }
