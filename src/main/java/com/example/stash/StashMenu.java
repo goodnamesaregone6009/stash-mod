@@ -50,7 +50,8 @@ public class StashMenu extends ChestMenu {
                 }
             }
             if (total > 0) {
-                serverPlayer.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0f, 1.0f);
+                    serverPlayer.level().playSound(null, serverPlayer.blockPosition(),
+                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0f, 1.0f);
                 serverPlayer.sendSystemMessage(Component.literal("Deposited " + total + " items into your stash."));
             }
         }
