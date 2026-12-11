@@ -11,25 +11,34 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-
 /**
- * /stash : opens an infinite-copy chest. SINGLEPLAYER ONLY.
- * The mod is client-environment-only (fabric.mod.json) and the command
- * additionally refuses to run on any dedicated server.
+ * /deposit : opens a chest; closing it moves the contents into your stash.
+ * /stash   : moves the stash contents into your inventory.
+ * SINGLEPLAYER ONLY (client-environment mod + dedicated-server check).
  */
 public class StashMod implements ModInitializer {
     private static final int ROWS = 6;
-    // Contents live for this game session (cleared when the world closes).
-    private static final Map<UUID, SimpleContainer> STASHES = new HashMap<>();
 
     @Override
     public void onInitialize() {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> STASHES.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> StashStorage.clearCache());
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
+            dispatcher.register(Commands.literal("deposit").executes(ctx -> {
+                CommandSourceStack source = ctx.getSource();
+                if (source.getServer().isDedicatedServer()) {
+                    source.sendFailure(Component.literal("/deposit only works in singleplayer."));
+                    return 0;
+                }
+                ServerPlayer player = source.getPlayerOrException();
+                SimpleContainer temp = new SimpleContainer(ROWS * 9);
+                player.openMenu(new SimpleMenuProvider(
+                    (containerId, inventory, p) ->
+                        new StashMenu(containerId, inventory, temp, ROWS, source.getServer()),
+                    Component.literal("Deposit items")));
+                return Command.SINGLE_SUCCESS;
+            }));
+
             dispatcher.register(Commands.literal("stash").executes(ctx -> {
                 CommandSourceStack source = ctx.getSource();
                 if (source.getServer().isDedicatedServer()) {
@@ -37,12 +46,19 @@ public class StashMod implements ModInitializer {
                     return 0;
                 }
                 ServerPlayer player = source.getPlayerOrException();
-                SimpleContainer container = STASHES.computeIfAbsent(
-                    player.getUUID(), id -> new SimpleContainer(ROWS * 9));
-                player.openMenu(new SimpleMenuProvider(
-                    (containerId, inventory, p) -> new StashMenu(containerId, inventory, container, ROWS),
-                    Component.literal("Stash")));
+                int[] result = StashStorage.withdraw(source.getServer(), player);
+                int moved = result[0];
+                int left = result[1];
+                if (moved == 0 && left == 0) {
+                    source.sendSystemMessage(Component.literal("Your stash is empty."));
+                } else if (left == 0) {
+                    source.sendSystemMessage(Component.literal("Moved " + moved + " items to your inventory."));
+                } else {
+                    source.sendSystemMessage(Component.literal(
+                        "Moved " + moved + " items. Inventory full, " + left + " still in your stash."));
+                }
                 return Command.SINGLE_SUCCESS;
-            })));
+            }));
+        });
     }
 }
