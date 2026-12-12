@@ -55,7 +55,7 @@ public final class StashStorage {
         save(server, id, list);
     }
 
-    /** Returns {moved, leftInStash}. */
+    /** Returns {moved, leftInStash}. Only removes from the stash what really arrived in the inventory. */
     public static int[] withdraw(MinecraftServer server, ServerPlayer player) {
         UUID id = player.getUUID();
         List<ItemStack> list = get(server, id);
@@ -63,9 +63,13 @@ public final class StashStorage {
         Iterator<ItemStack> it = list.iterator();
         while (it.hasNext()) {
             ItemStack stack = it.next();
-            int before = stack.getCount();
-            player.getInventory().add(stack); // shrinks `stack` by what fit
-            moved += before - stack.getCount();
+            int before = countMatching(player, stack);
+            player.getInventory().add(stack.copy()); // work on a copy; don't trust what happens to it
+            int arrived = countMatching(player, stack) - before;
+            if (arrived > 0) {
+                stack.shrink(arrived);
+                moved += arrived;
+            }
             if (stack.isEmpty()) {
                 it.remove();
             }
@@ -74,6 +78,18 @@ public final class StashStorage {
         for (ItemStack s : list) left += s.getCount();
         save(server, id, list);
         return new int[] { moved, left };
+    }
+
+    private static int countMatching(ServerPlayer player, ItemStack target) {
+        int total = 0;
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, target)) {
+                total += s.getCount();
+            }
+        }
+        return total;
     }
 
     private static Path file(MinecraftServer server, UUID id) {
